@@ -37,10 +37,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -75,6 +79,92 @@ val BuildersMutedGrey = Color(0xFF8E9299)
 val BuildersCrimson = Color(0xFFFF3B5C)
 val BuildersAmber = Color(0xFFFF9F1C)
 val BuildersEmerald = Color(0xFF10B981)
+
+enum class AppLang(val code: String, val displayLabel: String) {
+    EN("en", "ENGLISH"),
+    TE("te", "తెలుగు"),
+    HI("hi", "हिन्दी")
+}
+
+data class UiStrings(
+    val subtitle: String,
+    val scanBtn: String,
+    val qrLabel: String,
+    val merchantLabel: String,
+    val verifyBtn: String,
+    val verifyingBtn: String,
+    val verdictPrefix: String,
+    val coolingLocked: String,
+    val payBtn: String,
+    val payLockedBtn: String,
+    val settingsTitle: String,
+    val langSetting: String,
+    val textSizeSetting: String,
+    val hapticSetting: String,
+    val coolingDurationSetting: String,
+    val gridOverlaySetting: String,
+    val resetVaultBtn: String
+)
+
+fun getLocalizedStrings(lang: AppLang): UiStrings = when (lang) {
+    AppLang.EN -> UiStrings(
+        subtitle = "NPU — ON-DEVICE AI  •  INDIA EDITION",
+        scanBtn = "SCAN LIVE UPI QR / SCREEN OCR  >",
+        qrLabel = "UPI QR PAYLOAD URI",
+        merchantLabel = "DISPLAYED MERCHANT / STICKER",
+        verifyBtn = "VERIFY PAYMENT & DEVICE RISK  >",
+        verifyingBtn = "RUNNING NPU RISK FUSION...",
+        verdictPrefix = "VERDICT",
+        coolingLocked = "COOLING-OFF SHIELD ACTIVE: LOCKED",
+        payBtn = "PROCEED TO UPI APP  >",
+        payLockedBtn = "SHIELDED PAY LOCKED",
+        settingsTitle = "■ SYSTEM & ACCESSIBILITY SETTINGS",
+        langSetting = "App Language",
+        textSizeSetting = "Text Scale",
+        hapticSetting = "High-Risk Haptic Alert",
+        coolingDurationSetting = "Cooling-Off Timer",
+        gridOverlaySetting = "Builders Cup Die Grid",
+        resetVaultBtn = "RESET VAULT & LOGS"
+    )
+    AppLang.TE -> UiStrings(
+        subtitle = "NPU — ఆన్-డివైస్ AI  •  ఇండియా ఎడిషన్",
+        scanBtn = "లైవ్ UPI QR / స్క్రీన్ OCR స్కాన్  >",
+        qrLabel = "UPI QR పేలోడ్ URI",
+        merchantLabel = "వ్యాపారి / స్టిక్కర్ పేరు",
+        verifyBtn = "చెల్లింపు & రిస్క్ తనిఖీ చేయండి  >",
+        verifyingBtn = "రిస్క్ విశ్లేషణ జరుగుతోంది...",
+        verdictPrefix = "ఫలితం",
+        coolingLocked = "కూలింగ్-ఆఫ్ రక్షణ: చెల్లింపు లాక్ చేయబడింది",
+        payBtn = "UPI యాప్‌కు వెళ్లండి  >",
+        payLockedBtn = "చెల్లింపు లాక్ చేయబడింది",
+        settingsTitle = "■ సెట్టింగ్‌లు & యాక్సెసిబిలిటీ",
+        langSetting = "యాప్ భాష (Language)",
+        textSizeSetting = "అక్షరాల పరిమాణం (Text Size)",
+        hapticSetting = "హై-రిస్క్ వైబ్రేషన్ అలర్ట్",
+        coolingDurationSetting = "కూలింగ్-ఆఫ్ సమయం",
+        gridOverlaySetting = "బిల్డర్స్ కప్ సిలికాన్ గ్రిడ్",
+        resetVaultBtn = "వాల్ట్ & లాగ్‌లను రీసెట్ చేయండి"
+    )
+    AppLang.HI -> UiStrings(
+        subtitle = "NPU — ऑन-डिवाइस AI  •  इंडिया एडिशन",
+        scanBtn = "लाइव UPI QR / स्क्रीन OCR स्कैन  >",
+        qrLabel = "UPI QR पेलोड URI",
+        merchantLabel = "व्यापारी / स्टिकर का नाम",
+        verifyBtn = "भुगतान और जोखिम की जांच करें  >",
+        verifyingBtn = "जोखिम विश्लेषण चल रहा है...",
+        verdictPrefix = "परिणाम",
+        coolingLocked = "कूलिंग-ऑफ शील्ड सक्रिय: भुगतान लॉक",
+        payBtn = "UPI ऐप पर आगे बढ़ें  >",
+        payLockedBtn = "सुरक्षित भुगतान लॉक",
+        settingsTitle = "■ सेटिंग्स और एक्सेसिबिलिटी",
+        langSetting = "ऐप की भाषा (Language)",
+        textSizeSetting = "टेक्स्ट का आकार (Text Size)",
+        hapticSetting = "हाई-रिस्क वाइब्रेशन अलर्ट",
+        coolingDurationSetting = "कूलिंग-ऑफ टाइमर",
+        gridOverlaySetting = "बिल्डर्स कप सिलिकॉन ग्रिड",
+        resetVaultBtn = "वॉल्ट और लॉग रीसेट करें"
+    )
+}
 
 data class UPIVerifyReq(val qr_payload: String, val displayed_merchant_name: String?)
 data class TextAnalyzeReq(val extracted_text: String, val source_app: String = "CameraOCR")
@@ -139,6 +229,48 @@ object ShieldVault {
     private const val PREFS_NAME = "finshield_vault_prefs"
     private const val KEY_TRUSTED_VPAS = "trusted_vpas"
     private const val KEY_AUDIT_LOG = "audit_log"
+    private const val KEY_LANG = "app_lang"
+    private const val KEY_FONT_SCALE = "app_font_scale"
+    private const val KEY_HAPTIC = "app_haptic"
+    private const val KEY_COOLING_SEC = "app_cooling_sec"
+    private const val KEY_GRID_BG = "app_grid_bg"
+
+    fun getLang(context: Context): AppLang {
+        val code = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_LANG, "en")
+        return AppLang.entries.firstOrNull { it.code == code } ?: AppLang.EN
+    }
+
+    fun setLang(context: Context, lang: AppLang) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_LANG, lang.code).apply()
+    }
+
+    fun getFontScale(context: Context): Float =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getFloat(KEY_FONT_SCALE, 1.0f)
+
+    fun setFontScale(context: Context, scale: Float) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_FONT_SCALE, scale).apply()
+    }
+
+    fun isHapticEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_HAPTIC, true)
+
+    fun setHapticEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_HAPTIC, enabled).apply()
+    }
+
+    fun getCoolingSecondsPref(context: Context): Int =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_COOLING_SEC, 15)
+
+    fun setCoolingSecondsPref(context: Context, seconds: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putInt(KEY_COOLING_SEC, seconds).apply()
+    }
+
+    fun isGridBgEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_GRID_BG, true)
+
+    fun setGridBgEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_GRID_BG, enabled).apply()
+    }
 
     fun getTrustedVpas(context: Context): Set<String> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -173,9 +305,11 @@ object ShieldVault {
         prefs.edit().putString(KEY_AUDIT_LOG, updated.joinToString("||")).apply()
     }
 
-    fun clearAuditLogs(context: Context) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().remove(KEY_AUDIT_LOG).apply()
+    fun resetAllVaultData(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .remove(KEY_TRUSTED_VPAS)
+            .remove(KEY_AUDIT_LOG)
+            .apply()
     }
 }
 
@@ -185,7 +319,8 @@ object EdgeFraudEngine {
         merchantSticker: String,
         onCall: Boolean,
         lateNight: Boolean,
-        isTrusted: Boolean
+        isTrusted: Boolean,
+        customCoolingSec: Int
     ): LocalAuditResult {
         val vpa = extractVpaFromUpi(qrPayload).lowercase()
         if (isTrusted && vpa.isNotBlank()) {
@@ -247,8 +382,8 @@ object EdgeFraudEngine {
             else -> "SAFE"
         }
         val cooling = when {
-            finalScore >= 65 -> 15
-            finalScore >= 35 -> 5
+            finalScore >= 65 -> customCoolingSec
+            finalScore >= 35 && customCoolingSec > 0 -> 5
             else -> 0
         }
         return LocalAuditResult(
@@ -260,7 +395,7 @@ object EdgeFraudEngine {
         )
     }
 
-    fun evaluateTextOffline(extractedText: String): LocalAuditResult {
+    fun evaluateTextOffline(extractedText: String, customCoolingSec: Int): LocalAuditResult {
         val text = extractedText.lowercase()
         val flags = mutableListOf<String>()
         var score = 5
@@ -303,7 +438,7 @@ object EdgeFraudEngine {
             score = finalScore,
             verdict = verdict,
             reasons = flags.ifEmpty { listOf("No high-risk scam patterns found (NPU Edge)") },
-            coolingSeconds = if (finalScore >= 60) 15 else 0,
+            coolingSeconds = if (finalScore >= 60) customCoolingSec else 0,
             engineMode = "NPU EDGE"
         )
     }
@@ -341,11 +476,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-// Custom Canvas Background replicating iQOO Builders Cup Silicon Die & Diagonal Bevel Geometry
 @Composable
-fun IqooBuildersCupBackground(modifier: Modifier = Modifier) {
+fun IqooBuildersCupBackground(showSiliconGrid: Boolean, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.fillMaxSize()) {
         drawRect(color = BuildersCarbonBlack)
+
+        if (!showSiliconGrid) return@Canvas
 
         // Left technical ruler ticks
         val tickCount = 34
@@ -361,7 +497,7 @@ fun IqooBuildersCupBackground(modifier: Modifier = Modifier) {
             )
         }
 
-        // Silicon processor matrix blocks in upper-right / mid-right background
+        // Silicon processor matrix blocks
         val blockSize = 26.dp.toPx()
         val gap = 6.dp.toPx()
         val startX = size.width * 0.48f
@@ -385,7 +521,7 @@ fun IqooBuildersCupBackground(modifier: Modifier = Modifier) {
             }
         }
 
-        // Signature diagonal Builders Cup bevel triangle lines
+        // Diagonal Builders Cup bevel triangle lines
         val bevelPath = Path().apply {
             moveTo(size.width * 0.22f, 0f)
             lineTo(size.width * 0.96f, size.height * 0.44f)
@@ -396,33 +532,34 @@ fun IqooBuildersCupBackground(modifier: Modifier = Modifier) {
             color = Color(0xFF26282C),
             style = Stroke(width = 2.dp.toPx())
         )
-
-        val innerBevelPath = Path().apply {
-            moveTo(size.width * 0.14f, 0f)
-            lineTo(size.width * 0.88f, size.height * 0.44f)
-            lineTo(size.width * 0.10f, size.height * 0.88f)
-        }
-        drawPath(
-            path = innerBevelPath,
-            color = Color(0xFF1A1B1E),
-            style = Stroke(width = 1.5.dp.toPx())
-        )
     }
 }
 
 @Composable
 fun FinShieldScreen(sharedImageUri: Uri?) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val baseDensity = LocalDensity.current
     val scope = rememberCoroutineScope()
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+
+    // User Settings States
+    var currentLang by remember { mutableStateOf(ShieldVault.getLang(context)) }
+    var userFontScale by remember { mutableFloatStateOf(ShieldVault.getFontScale(context)) }
+    var hapticEnabled by remember { mutableStateOf(ShieldVault.isHapticEnabled(context)) }
+    var coolingPrefSec by remember { mutableIntStateOf(ShieldVault.getCoolingSecondsPref(context)) }
+    var showGridBg by remember { mutableStateOf(ShieldVault.isGridBgEnabled(context)) }
+    var showSettingsPanel by remember { mutableStateOf(false) }
+
+    val strings = getLocalizedStrings(currentLang)
 
     var qrInput by remember { mutableStateOf("upi://pay?pa=quickpay99@oksbi&pn=Charitable%20Trust&am=5000") }
     var stickerName by remember { mutableStateOf("Charitable Trust") }
     var extractedText by remember { mutableStateOf("") }
     var verdict by remember { mutableStateOf("READY") }
-    var score by remember { mutableStateOf(0) }
+    var score by remember { mutableIntStateOf(0) }
     var reasons by remember { mutableStateOf<List<String>>(emptyList()) }
-    var coolingSeconds by remember { mutableStateOf(0) }
+    var coolingSeconds by remember { mutableIntStateOf(0) }
     var engineMode by remember { mutableStateOf("NPU + MURIL") }
     var isLoading by remember { mutableStateOf(false) }
     var isScanningCamera by remember { mutableStateOf(false) }
@@ -432,6 +569,12 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
 
     val currentVpa = extractVpaFromUpi(qrInput).lowercase()
     val isCurrentVpaTrusted = currentVpa.isNotBlank() && trustedVpas.contains(currentVpa)
+
+    fun triggerAlertHapticIfNeeded(resultVerdict: String) {
+        if (hapticEnabled && resultVerdict == "HIGH RISK") {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
 
     fun recordLog(targetLabel: String, resultVerdict: String, resultScore: Int, mode: String) {
         val stamp = timeFormat.format(Date())
@@ -447,10 +590,10 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                 score = res.risk_score ?: 0
                 verdict = res.verdict
                 reasons = res.red_flags
-                coolingSeconds = if (score >= 60) 15 else 0
+                coolingSeconds = if (score >= 60) coolingPrefSec else 0
                 engineMode = "MURIL FUSION"
             } catch (_: Exception) {
-                val offline = EdgeFraudEngine.evaluateTextOffline(ocrText)
+                val offline = EdgeFraudEngine.evaluateTextOffline(ocrText, coolingPrefSec)
                 score = offline.score
                 verdict = offline.verdict
                 reasons = offline.reasons
@@ -458,6 +601,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                 engineMode = offline.engineMode
             } finally {
                 isLoading = false
+                triggerAlertHapticIfNeeded(verdict)
                 recordLog("OCR ($source)", verdict, score, engineMode)
             }
         }
@@ -497,7 +641,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                 score = fusionRes.final_risk_score ?: 0
                 verdict = fusionRes.verdict
                 reasons = upiRes.flags + fusionRes.context_reasons
-                coolingSeconds = fusionRes.trigger_cooling_off_seconds
+                coolingSeconds = if (score >= 65) coolingPrefSec else if (score >= 35 && coolingPrefSec > 0) 5 else 0
                 engineMode = "MURIL FUSION"
             } catch (_: Exception) {
                 val offline = EdgeFraudEngine.evaluateUpiOffline(
@@ -505,7 +649,8 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                     merchantSticker = merchant,
                     onCall = onCall,
                     lateNight = lateNight,
-                    isTrusted = false
+                    isTrusted = false,
+                    customCoolingSec = coolingPrefSec
                 )
                 score = offline.score
                 verdict = offline.verdict
@@ -514,6 +659,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                 engineMode = offline.engineMode
             } finally {
                 isLoading = false
+                triggerAlertHapticIfNeeded(verdict)
                 recordLog(vpa.ifBlank { "UPI URI" }, verdict, score, engineMode)
             }
         }
@@ -559,296 +705,247 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        IqooBuildersCupBackground()
+    // Apply live user text scale across the entire Compose hierarchy
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = baseDensity.density,
+            fontScale = baseDensity.fontScale * userFontScale
+        )
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            IqooBuildersCupBackground(showSiliconGrid = showGridBg)
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Top Competition Header Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "iQOO",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 2.sp,
-                        color = BuildersWhite
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "BUILDERS CUP",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 1.sp,
-                        color = BuildersYellow
-                    )
-                }
-
-                // Pill Badge matching "YOUR TEAM" button style
-                Surface(
-                    color = BuildersYellow,
-                    shape = CircleShape
+                // Top Competition Header Bar + Quick Settings Button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        engineMode,
-                        color = BuildersCarbonBlack,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 0.8.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    )
-                }
-            }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "iQOO",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 2.sp,
+                            color = BuildersWhite
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "BUILDERS CUP",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.sp,
+                            color = BuildersYellow
+                        )
+                    }
 
-            // Hero Title Block matching "BUILDERS CUP INDIA EDITION"
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    ">>>",
-                    color = BuildersMutedGrey,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 2.sp
-                )
-                Text(
-                    "FINSHIELD",
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 2.sp,
-                    color = BuildersWhite
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height(14.dp)
-                            .background(BuildersYellow)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "NPU — ON-DEVICE AI  •  INDIA EDITION",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 1.2.sp,
-                        color = BuildersWhite
-                    )
-                }
-            }
-
-            // Hardware & Telemetry Pills matching "FINALE DEC 26 - 27 | BENGALURU"
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val onCall = isUserOnActiveCall(context)
-                val lateNight = isLateNightHour()
-                BuildersPillChip(
-                    label = if (onCall) "CALL: ACTIVE!" else "CALL: CLEAR",
-                    alert = onCall,
-                    modifier = Modifier.weight(1f)
-                )
-                BuildersPillChip(
-                    label = if (lateNight) "TIME: NIGHT" else "CPU: PRIME CORE",
-                    alert = lateNight,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Dual-Mode Live CameraX Scanner (QR + Screen OCR)
-            if (isScanningCamera) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = BuildersPanelDark.copy(alpha = 0.95f)),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, BuildersYellow),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Quick Language Toggle Pill
+                        OutlinedButton(
+                            onClick = {
+                                val next = when (currentLang) {
+                                    AppLang.EN -> AppLang.TE
+                                    AppLang.TE -> AppLang.HI
+                                    AppLang.HI -> AppLang.EN
+                                }
+                                currentLang = next
+                                ShieldVault.setLang(context, next)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            border = BorderStroke(1.dp, BuildersYellow),
+                            shape = CircleShape,
+                            modifier = Modifier.height(30.dp)
                         ) {
                             Text(
-                                "NPU OPTICS // QR + SCREEN OCR",
+                                text = currentLang.displayLabel,
                                 color = BuildersYellow,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            TextButton(onClick = { isScanningCamera = false }) {
-                                Text("CLOSE", color = BuildersCrimson, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(235.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(1.5.dp, BuildersYellow, RoundedCornerShape(10.dp))
-                        ) {
-                            CameraDualPreview(
-                                captureOcrNow = captureOcrTrigger,
-                                onOcrCaptured = { text ->
-                                    captureOcrTrigger = false
-                                    isScanningCamera = false
-                                    extractedText = text
-                                    if (text.isBlank()) {
-                                        verdict = "OCR EMPTY"
-                                        reasons = listOf("No readable text detected in frame—move closer and try again")
-                                    } else {
-                                        runTextAudit(text, "LiveCameraOCR")
-                                    }
-                                },
-                                onQrDetected = { rawQr ->
-                                    isScanningCamera = false
-                                    qrInput = rawQr
-                                    val detectedName = extractPayeeNameFromUpi(rawQr)
-                                    if (detectedName.isNotBlank()) {
-                                        stickerName = detectedName
-                                    }
-                                    runUpiAudit(rawQr, stickerName)
-                                }
-                            )
-                        }
-
-                        Button(
-                            onClick = { captureOcrTrigger = true },
+                        // Settings Panel Toggle Pill
+                        Surface(
+                            onClick = { showSettingsPanel = !showSettingsPanel },
+                            color = if (showSettingsPanel) BuildersYellow else BuildersPanelElevated,
                             shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BuildersYellow,
-                                contentColor = BuildersCarbonBlack
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                            border = BorderStroke(1.dp, BuildersYellow)
                         ) {
                             Text(
-                                "CAPTURE & AUDIT SCREEN TEXT (OCR)  >",
+                                text = if (showSettingsPanel) "CLOSE ✕" else "⚙ SETTINGS",
+                                color = if (showSettingsPanel) BuildersCarbonBlack else BuildersWhite,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Black,
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }
                 }
-            } else {
-                OutlinedButton(
-                    onClick = {
-                        val granted = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.CAMERA
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (granted) {
-                            isScanningCamera = true
-                        } else {
-                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                        }
-                    },
-                    border = BorderStroke(1.dp, BuildersWhite.copy(alpha = 0.75f)),
-                    shape = CircleShape,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = BuildersPanelDark.copy(alpha = 0.85f),
-                        contentColor = BuildersWhite
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp)
-                ) {
-                    Text(
-                        "SCAN LIVE UPI QR / SCREEN OCR  >",
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        letterSpacing = 0.8.sp
-                    )
-                }
-            }
 
-            // Input Telemetry Card
-            Card(
-                colors = CardDefaults.cardColors(containerColor = BuildersPanelDark.copy(alpha = 0.92f)),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, BuildersBorderSlate),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = qrInput,
-                        onValueChange = { qrInput = it },
-                        label = {
-                            Text(
-                                "UPI QR PAYLOAD URI",
-                                color = BuildersYellow,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp
-                            )
-                        },
-                        textStyle = LocalTextStyle.current.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 13.sp,
-                            color = BuildersWhite
-                        ),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = BuildersYellow,
-                            unfocusedBorderColor = BuildersBorderSlate,
-                            cursorColor = BuildersYellow
-                        ),
+                // Expandable Settings & Accessibility Panel
+                if (showSettingsPanel) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = BuildersPanelElevated.copy(alpha = 0.97f)),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, BuildersYellow),
                         modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = stickerName,
-                        onValueChange = { stickerName = it },
-                        label = {
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
-                                "DISPLAYED MERCHANT / STICKER",
+                                strings.settingsTitle,
                                 color = BuildersYellow,
+                                fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp
+                                fontWeight = FontWeight.Black
                             )
-                        },
-                        textStyle = LocalTextStyle.current.copy(color = BuildersWhite),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = BuildersYellow,
-                            unfocusedBorderColor = BuildersBorderSlate,
-                            cursorColor = BuildersYellow
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
 
-                    if (currentVpa.isNotBlank()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isCurrentVpaTrusted) "■ TRUSTED: $currentVpa" else "■ VPA: $currentVpa",
-                                color = if (isCurrentVpaTrusted) BuildersEmerald else BuildersMutedGrey,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace
-                            )
-                            TextButton(
-                                onClick = {
-                                    ShieldVault.toggleTrustedVpa(context, currentVpa)
-                                    trustedVpas = ShieldVault.getTrustedVpas(context)
-                                    runUpiAudit(qrInput, stickerName)
+                            // 1. Language Selector (EN / TE / HI)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(strings.langSetting, color = BuildersMutedGrey, fontSize = 11.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AppLang.entries.forEach { langOption ->
+                                        val selected = currentLang == langOption
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = {
+                                                currentLang = langOption
+                                                ShieldVault.setLang(context, langOption)
+                                            },
+                                            label = {
+                                                Text(
+                                                    langOption.displayLabel,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = BuildersYellow,
+                                                selectedLabelColor = BuildersCarbonBlack
+                                            )
+                                        )
+                                    }
                                 }
+                            }
+
+                            // 2. Text Size Selector (0.9x / 1.0x / 1.2x)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(strings.textSizeSetting, color = BuildersMutedGrey, fontSize = 11.sp)
+                                val scales = listOf("0.9x" to 0.9f, "1.0x" to 1.0f, "1.2x" to 1.2f)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    scales.forEach { (label, scaleVal) ->
+                                        val selected = userFontScale == scaleVal
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = {
+                                                userFontScale = scaleVal
+                                                ShieldVault.setFontScale(context, scaleVal)
+                                            },
+                                            label = {
+                                                Text(
+                                                    label,
+                                                    fontSize = 11.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = BuildersYellow,
+                                                selectedLabelColor = BuildersCarbonBlack
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 3. Cooling-Off Duration Selector (OFF / 15s / 30s)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(strings.coolingDurationSetting, color = BuildersMutedGrey, fontSize = 11.sp)
+                                val timers = listOf("OFF" to 0, "15s" to 15, "30s" to 30)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    timers.forEach { (label, secVal) ->
+                                        val selected = coolingPrefSec == secVal
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = {
+                                                coolingPrefSec = secVal
+                                                ShieldVault.setCoolingSecondsPref(context, secVal)
+                                            },
+                                            label = {
+                                                Text(
+                                                    label,
+                                                    fontSize = 11.sp,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = BuildersYellow,
+                                                selectedLabelColor = BuildersCarbonBlack
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 4. Haptic Alert & Silicon Grid Toggles
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(strings.hapticSetting, color = BuildersWhite, fontSize = 12.sp)
+                                Switch(
+                                    checked = hapticEnabled,
+                                    onCheckedChange = {
+                                        hapticEnabled = it
+                                        ShieldVault.setHapticEnabled(context, it)
+                                    },
+                                    colors = SwitchDefaults.colors(checkedThumbColor = BuildersCarbonBlack, checkedTrackColor = BuildersYellow)
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(strings.gridOverlaySetting, color = BuildersWhite, fontSize = 12.sp)
+                                Switch(
+                                    checked = showGridBg,
+                                    onCheckedChange = {
+                                        showGridBg = it
+                                        ShieldVault.setGridBgEnabled(context, it)
+                                    },
+                                    colors = SwitchDefaults.colors(checkedThumbColor = BuildersCarbonBlack, checkedTrackColor = BuildersYellow)
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    ShieldVault.resetAllVaultData(context)
+                                    trustedVpas = emptySet()
+                                    auditLogs = emptyList()
+                                },
+                                border = BorderStroke(1.dp, BuildersCrimson),
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = if (isCurrentVpaTrusted) "UNTRUST" else "TRUST VPA",
-                                    color = if (isCurrentVpaTrusted) BuildersCrimson else BuildersYellow,
+                                    strings.resetVaultBtn,
+                                    color = BuildersCrimson,
                                     fontSize = 11.sp,
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Bold
@@ -857,149 +954,393 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                         }
                     }
                 }
-            }
 
-            // Signature Yellow Pill CTA matching "OPEN YOUR TEAM >"
-            Button(
-                onClick = { runUpiAudit(qrInput, stickerName) },
-                enabled = !isLoading,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = BuildersYellow,
-                    contentColor = BuildersCarbonBlack,
-                    disabledContainerColor = BuildersYellow.copy(alpha = 0.4f)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Text(
-                    if (isLoading) "RUNNING NPU RISK FUSION..." else "VERIFY PAYMENT & DEVICE RISK  >",
-                    fontWeight = FontWeight.Black,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp,
-                    letterSpacing = 0.8.sp
-                )
-            }
-
-            // Risk Verdict Telemetry Banner
-            val accentColor = when (verdict) {
-                "HIGH RISK", "BACKEND ERROR", "CAMERA DENIED" -> BuildersCrimson
-                "CAUTION" -> BuildersAmber
-                "SAFE" -> BuildersEmerald
-                else -> BuildersYellow
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = BuildersPanelElevated.copy(alpha = 0.95f)),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.5.dp, accentColor),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Hero Title Block
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "VERDICT: $verdict",
-                            color = accentColor,
-                            fontWeight = FontWeight.Black,
+                            ">>>",
+                            color = BuildersMutedGrey,
+                            fontSize = 12.sp,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 16.sp,
-                            letterSpacing = 0.6.sp
+                            letterSpacing = 2.sp
                         )
                         Text(
-                            "$score / 100",
-                            color = BuildersWhite,
-                            fontWeight = FontWeight.Black,
+                            "ENGINE: $engineMode",
+                            color = BuildersYellow,
+                            fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 16.sp
+                            fontWeight = FontWeight.Bold
                         )
                     }
-
-                    LinearProgressIndicator(
-                        progress = { (score.coerceIn(0, 100)) / 100f },
-                        color = accentColor,
-                        trackColor = BuildersCarbonBlack,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape)
+                    Text(
+                        "FINSHIELD",
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 2.sp,
+                        color = BuildersWhite
                     )
-
-                    if (coolingSeconds > 0) {
-                        Surface(
-                            color = BuildersCrimson.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, BuildersYellow),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                "COOLING-OFF SHIELD ACTIVE: LOCKED (${coolingSeconds}s)",
-                                color = BuildersYellow,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(10.dp)
-                            )
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(14.dp)
+                                .background(BuildersYellow)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            strings.subtitle,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.sp,
+                            color = BuildersWhite
+                        )
                     }
+                }
 
-                    if (reasons.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            reasons.forEach { reason ->
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Text("■ ", color = accentColor, fontSize = 11.sp)
-                                    Text(reason, color = BuildersWhite, fontSize = 13.sp)
+                // Hardware & Telemetry Pills
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val onCall = isUserOnActiveCall(context)
+                    val lateNight = isLateNightHour()
+                    BuildersPillChip(
+                        label = if (onCall) "CALL: ACTIVE!" else "CALL: CLEAR",
+                        alert = onCall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    BuildersPillChip(
+                        label = if (lateNight) "TIME: NIGHT" else "CPU: PRIME CORE",
+                        alert = lateNight,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Dual-Mode Live CameraX Scanner
+                if (isScanningCamera) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = BuildersPanelDark.copy(alpha = 0.95f)),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, BuildersYellow),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "NPU OPTICS // QR + SCREEN OCR",
+                                    color = BuildersYellow,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                TextButton(onClick = { isScanningCamera = false }) {
+                                    Text("CLOSE", color = BuildersCrimson, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                 }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(235.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(1.5.dp, BuildersYellow, RoundedCornerShape(10.dp))
+                            ) {
+                                CameraDualPreview(
+                                    captureOcrNow = captureOcrTrigger,
+                                    onOcrCaptured = { text ->
+                                        captureOcrTrigger = false
+                                        isScanningCamera = false
+                                        extractedText = text
+                                        if (text.isBlank()) {
+                                            verdict = "OCR EMPTY"
+                                            reasons = listOf("No readable text detected in frame—move closer and try again")
+                                        } else {
+                                            runTextAudit(text, "LiveCameraOCR")
+                                        }
+                                    },
+                                    onQrDetected = { rawQr ->
+                                        isScanningCamera = false
+                                        qrInput = rawQr
+                                        val detectedName = extractPayeeNameFromUpi(rawQr)
+                                        if (detectedName.isNotBlank()) {
+                                            stickerName = detectedName
+                                        }
+                                        runUpiAudit(rawQr, stickerName)
+                                    }
+                                )
+                            }
+
+                            Button(
+                                onClick = { captureOcrTrigger = true },
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = BuildersYellow,
+                                    contentColor = BuildersCarbonBlack
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    "CAPTURE & AUDIT SCREEN TEXT (OCR)  >",
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp
+                                )
                             }
                         }
                     }
-
-                    if (qrInput.trim().lowercase().startsWith("upi://")) {
-                        val payEnabled = coolingSeconds == 0 && !isLoading
-                        OutlinedButton(
-                            onClick = {
-                                try {
-                                    val upiIntent = Intent(Intent.ACTION_VIEW, Uri.parse(qrInput.trim()))
-                                    context.startActivity(Intent.createChooser(upiIntent, "Pay Safely via UPI App"))
-                                } catch (_: Exception) {
-                                    reasons = reasons + "No UPI app installed to handle payment intent"
-                                }
-                            },
-                            enabled = payEnabled,
-                            border = BorderStroke(1.dp, if (payEnabled) BuildersEmerald else BuildersMutedGrey),
-                            shape = CircleShape,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = if (coolingSeconds > 0) "SHIELDED PAY LOCKED (${coolingSeconds}s)" else "PROCEED TO UPI APP  >",
-                                color = if (payEnabled) BuildersEmerald else BuildersMutedGrey,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
-                        }
+                } else {
+                    OutlinedButton(
+                        onClick = {
+                            val granted = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.CAMERA
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                isScanningCamera = true
+                            } else {
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                        border = BorderStroke(1.dp, BuildersWhite.copy(alpha = 0.75f)),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = BuildersPanelDark.copy(alpha = 0.85f),
+                            contentColor = BuildersWhite
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                    ) {
+                        Text(
+                            strings.scanBtn,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
                     }
                 }
-            }
 
-            // Persistent Local Threat Audit Log
-            if (auditLogs.isNotEmpty()) {
+                // Input Telemetry Card
                 Card(
                     colors = CardDefaults.cardColors(containerColor = BuildersPanelDark.copy(alpha = 0.92f)),
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, BuildersBorderSlate),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = qrInput,
+                            onValueChange = { qrInput = it },
+                            label = {
+                                Text(
+                                    strings.qrLabel,
+                                    color = BuildersYellow,
+                                    fontSize = 11.sp
+                                )
+                            },
+                            textStyle = LocalTextStyle.current.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                color = BuildersWhite
+                            ),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = BuildersYellow,
+                                unfocusedBorderColor = BuildersBorderSlate,
+                                cursorColor = BuildersYellow
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        OutlinedTextField(
+                            value = stickerName,
+                            onValueChange = { stickerName = it },
+                            label = {
+                                Text(
+                                    strings.merchantLabel,
+                                    color = BuildersYellow,
+                                    fontSize = 11.sp
+                                )
+                            },
+                            textStyle = LocalTextStyle.current.copy(color = BuildersWhite),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = BuildersYellow,
+                                unfocusedBorderColor = BuildersBorderSlate,
+                                cursorColor = BuildersYellow
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (currentVpa.isNotBlank()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isCurrentVpaTrusted) "■ TRUSTED: $currentVpa" else "■ VPA: $currentVpa",
+                                    color = if (isCurrentVpaTrusted) BuildersEmerald else BuildersMutedGrey,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                TextButton(
+                                    onClick = {
+                                        ShieldVault.toggleTrustedVpa(context, currentVpa)
+                                        trustedVpas = ShieldVault.getTrustedVpas(context)
+                                        runUpiAudit(qrInput, stickerName)
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (isCurrentVpaTrusted) "UNTRUST" else "TRUST VPA",
+                                        color = if (isCurrentVpaTrusted) BuildersCrimson else BuildersYellow,
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Primary Yellow Pill CTA
+                Button(
+                    onClick = { runUpiAudit(qrInput, stickerName) },
+                    enabled = !isLoading,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BuildersYellow,
+                        contentColor = BuildersCarbonBlack,
+                        disabledContainerColor = BuildersYellow.copy(alpha = 0.4f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Text(
+                        if (isLoading) strings.verifyingBtn else strings.verifyBtn,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 13.sp
+                    )
+                }
+
+                // Risk Verdict Telemetry Banner
+                val accentColor = when (verdict) {
+                    "HIGH RISK", "BACKEND ERROR", "CAMERA DENIED" -> BuildersCrimson
+                    "CAUTION" -> BuildersAmber
+                    "SAFE" -> BuildersEmerald
+                    else -> BuildersYellow
+                }
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = BuildersPanelElevated.copy(alpha = 0.95f)),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, accentColor),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text(
+                                "${strings.verdictPrefix}: $verdict",
+                                color = accentColor,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                "$score / 100",
+                                color = BuildersWhite,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 16.sp
+                            )
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { (score.coerceIn(0, 100)) / 100f },
+                            color = accentColor,
+                            trackColor = BuildersCarbonBlack,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape)
+                        )
+
+                        if (coolingSeconds > 0) {
+                            Surface(
+                                color = BuildersCrimson.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, BuildersYellow),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    "${strings.coolingLocked} (${coolingSeconds}s)",
+                                    color = BuildersYellow,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
+
+                        if (reasons.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                reasons.forEach { reason ->
+                                    Row(verticalAlignment = Alignment.Top) {
+                                        Text("■ ", color = accentColor, fontSize = 11.sp)
+                                        Text(reason, color = BuildersWhite, fontSize = 13.sp)
+                                    }
+                                }
+                            }
+                        }
+
+                        if (qrInput.trim().lowercase().startsWith("upi://")) {
+                            val payEnabled = coolingSeconds == 0 && !isLoading
+                            OutlinedButton(
+                                onClick = {
+                                    try {
+                                        val upiIntent = Intent(Intent.ACTION_VIEW, Uri.parse(qrInput.trim()))
+                                        context.startActivity(Intent.createChooser(upiIntent, "Pay Safely via UPI App"))
+                                    } catch (_: Exception) {
+                                        reasons = reasons + "No UPI app installed to handle payment intent"
+                                    }
+                                },
+                                enabled = payEnabled,
+                                border = BorderStroke(1.dp, if (payEnabled) BuildersEmerald else BuildersMutedGrey),
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = if (coolingSeconds > 0) "${strings.payLockedBtn} (${coolingSeconds}s)" else strings.payBtn,
+                                    color = if (payEnabled) BuildersEmerald else BuildersMutedGrey,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Persistent Local Threat Audit Log
+                if (auditLogs.isNotEmpty()) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = BuildersPanelDark.copy(alpha = 0.92f)),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, BuildersBorderSlate),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 "■ SHIELD TELEMETRY LOG",
                                 color = BuildersYellow,
@@ -1008,20 +1349,14 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp
                             )
-                            TextButton(onClick = {
-                                ShieldVault.clearAuditLogs(context)
-                                auditLogs = emptyList()
-                            }) {
-                                Text("CLEAR", color = BuildersMutedGrey, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                            auditLogs.forEach { entry ->
+                                Text(
+                                    text = entry,
+                                    color = BuildersMutedGrey,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
                             }
-                        }
-                        auditLogs.forEach { entry ->
-                            Text(
-                                text = entry,
-                                color = BuildersMutedGrey,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace
-                            )
                         }
                     }
                 }

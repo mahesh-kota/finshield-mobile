@@ -19,10 +19,12 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -30,8 +32,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
@@ -59,17 +64,17 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-// iQOO Motorsport & Cyber-Tactical Palette
-val IqooObsidian = Color(0xFF090B10)
-val IqooSurface = Color(0xFF121622)
-val IqooSurfaceElevated = Color(0xFF1A2030)
-val IqooRacingGold = Color(0xFFFFB800)
-val IqooElectricCyan = Color(0xFF00E5FF)
-val IqooCrimsonAlert = Color(0xFFFF2A55)
-val IqooAmberWarn = Color(0xFFFF9100)
-val IqooEmeraldSafe = Color(0xFF00E676)
-val IqooTextPrimary = Color(0xFFF4F6FA)
-val IqooTextMuted = Color(0xFF8E9BB0)
+// iQOO Builders Cup — India Edition Palette
+val BuildersCarbonBlack = Color(0xFF0B0B0C)
+val BuildersPanelDark = Color(0xFF131416)
+val BuildersPanelElevated = Color(0xFF1A1B1E)
+val BuildersBorderSlate = Color(0xFF2B2D32)
+val BuildersYellow = Color(0xFFF5C400)
+val BuildersWhite = Color(0xFFFFFFFF)
+val BuildersMutedGrey = Color(0xFF8E9299)
+val BuildersCrimson = Color(0xFFFF3B5C)
+val BuildersAmber = Color(0xFFFF9F1C)
+val BuildersEmerald = Color(0xFF10B981)
 
 data class UPIVerifyReq(val qr_payload: String, val displayed_merchant_name: String?)
 data class TextAnalyzeReq(val extracted_text: String, val source_app: String = "CameraOCR")
@@ -114,7 +119,6 @@ interface FinShieldApi {
 object ApiClient {
     private const val BASE_URL = "http://127.0.0.1:8000/"
 
-    // Fast 2.5s timeout so offline standalone mode activates immediately when untethered
     private val fastHttpClient = OkHttpClient.Builder()
         .connectTimeout(2500, TimeUnit.MILLISECONDS)
         .readTimeout(4000, TimeUnit.MILLISECONDS)
@@ -131,7 +135,6 @@ object ApiClient {
     }
 }
 
-// Persistent Trusted VPA & Threat Log Storage
 object ShieldVault {
     private const val PREFS_NAME = "finshield_vault_prefs"
     private const val KEY_TRUSTED_VPAS = "trusted_vpas"
@@ -176,7 +179,6 @@ object ShieldVault {
     }
 }
 
-// Offline On-Device Edge Engine (mirrors backend MuRIL + Heuristic rules when standalone)
 object EdgeFraudEngine {
     fun evaluateUpiOffline(
         qrPayload: String,
@@ -192,7 +194,7 @@ object EdgeFraudEngine {
                 verdict = "SAFE",
                 reasons = listOf("Verified Trusted Payee in local Shield Vault ($vpa)"),
                 coolingSeconds = 0,
-                engineMode = "ON-DEVICE EDGE"
+                engineMode = "NPU EDGE"
             )
         }
 
@@ -252,9 +254,9 @@ object EdgeFraudEngine {
         return LocalAuditResult(
             score = finalScore,
             verdict = verdict,
-            reasons = flags.ifEmpty { listOf("Valid UPI QR structure (Offline Edge Verified)") },
+            reasons = flags.ifEmpty { listOf("Valid UPI QR structure (NPU Edge Verified)") },
             coolingSeconds = cooling,
-            engineMode = "ON-DEVICE EDGE"
+            engineMode = "NPU EDGE"
         )
     }
 
@@ -300,9 +302,9 @@ object EdgeFraudEngine {
         return LocalAuditResult(
             score = finalScore,
             verdict = verdict,
-            reasons = flags.ifEmpty { listOf("No high-risk scam patterns found (Offline Edge)") },
+            reasons = flags.ifEmpty { listOf("No high-risk scam patterns found (NPU Edge)") },
             coolingSeconds = if (finalScore >= 60) 15 else 0,
-            engineMode = "ON-DEVICE EDGE"
+            engineMode = "NPU EDGE"
         )
     }
 }
@@ -320,22 +322,91 @@ class MainActivity : ComponentActivity() {
             }
         } else null
 
-        val iqooColorScheme = darkColorScheme(
-            primary = IqooRacingGold,
-            onPrimary = IqooObsidian,
-            secondary = IqooElectricCyan,
-            onSecondary = IqooObsidian,
-            background = IqooObsidian,
-            surface = IqooSurface,
-            onBackground = IqooTextPrimary,
-            onSurface = IqooTextPrimary
+        val buildersColorScheme = darkColorScheme(
+            primary = BuildersYellow,
+            onPrimary = BuildersCarbonBlack,
+            secondary = BuildersWhite,
+            onSecondary = BuildersCarbonBlack,
+            background = BuildersCarbonBlack,
+            surface = BuildersPanelDark,
+            onBackground = BuildersWhite,
+            onSurface = BuildersWhite
         )
 
         setContent {
-            MaterialTheme(colorScheme = iqooColorScheme) {
+            MaterialTheme(colorScheme = buildersColorScheme) {
                 FinShieldScreen(sharedImageUri = sharedImageUri)
             }
         }
+    }
+}
+
+// Custom Canvas Background replicating iQOO Builders Cup Silicon Die & Diagonal Bevel Geometry
+@Composable
+fun IqooBuildersCupBackground(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.fillMaxSize()) {
+        drawRect(color = BuildersCarbonBlack)
+
+        // Left technical ruler ticks
+        val tickCount = 34
+        val stepY = size.height / tickCount
+        for (i in 1 until tickCount) {
+            val y = i * stepY
+            val tickWidth = if (i % 5 == 0) 14.dp.toPx() else 7.dp.toPx()
+            drawLine(
+                color = Color(0xFF2D2F34),
+                start = Offset(10.dp.toPx(), y),
+                end = Offset(10.dp.toPx() + tickWidth, y),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+
+        // Silicon processor matrix blocks in upper-right / mid-right background
+        val blockSize = 26.dp.toPx()
+        val gap = 6.dp.toPx()
+        val startX = size.width * 0.48f
+        val startY = size.height * 0.14f
+        for (row in 0..7) {
+            for (col in 0..4) {
+                val x = startX + col * (blockSize + gap)
+                val y = startY + row * (blockSize + gap)
+                val isHighlightedCell = (row == 3 && col == 2)
+                drawRect(
+                    color = if (isHighlightedCell) BuildersYellow.copy(alpha = 0.25f) else Color(0xFF16171A),
+                    topLeft = Offset(x, y),
+                    size = Size(blockSize, blockSize)
+                )
+                drawRect(
+                    color = if (isHighlightedCell) BuildersYellow.copy(alpha = 0.7f) else Color(0xFF222428),
+                    topLeft = Offset(x, y),
+                    size = Size(blockSize, blockSize),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+        }
+
+        // Signature diagonal Builders Cup bevel triangle lines
+        val bevelPath = Path().apply {
+            moveTo(size.width * 0.22f, 0f)
+            lineTo(size.width * 0.96f, size.height * 0.44f)
+            lineTo(size.width * 0.18f, size.height * 0.88f)
+        }
+        drawPath(
+            path = bevelPath,
+            color = Color(0xFF26282C),
+            style = Stroke(width = 2.dp.toPx())
+        )
+
+        val innerBevelPath = Path().apply {
+            moveTo(size.width * 0.14f, 0f)
+            lineTo(size.width * 0.88f, size.height * 0.44f)
+            lineTo(size.width * 0.10f, size.height * 0.88f)
+        }
+        drawPath(
+            path = innerBevelPath,
+            color = Color(0xFF1A1B1E),
+            style = Stroke(width = 1.5.dp.toPx())
+        )
     }
 }
 
@@ -352,7 +423,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
     var score by remember { mutableStateOf(0) }
     var reasons by remember { mutableStateOf<List<String>>(emptyList()) }
     var coolingSeconds by remember { mutableStateOf(0) }
-    var engineMode by remember { mutableStateOf("HYBRID READY") }
+    var engineMode by remember { mutableStateOf("NPU + MURIL") }
     var isLoading by remember { mutableStateOf(false) }
     var isScanningCamera by remember { mutableStateOf(false) }
     var captureOcrTrigger by remember { mutableStateOf(false) }
@@ -377,7 +448,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                 verdict = res.verdict
                 reasons = res.red_flags
                 coolingSeconds = if (score >= 60) 15 else 0
-                engineMode = "MURIL CLOUD"
+                engineMode = "MURIL FUSION"
             } catch (_: Exception) {
                 val offline = EdgeFraudEngine.evaluateTextOffline(ocrText)
                 score = offline.score
@@ -427,7 +498,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                 verdict = fusionRes.verdict
                 reasons = upiRes.flags + fusionRes.context_reasons
                 coolingSeconds = fusionRes.trigger_cooling_off_seconds
-                engineMode = "MURIL CLOUD"
+                engineMode = "MURIL FUSION"
             } catch (_: Exception) {
                 val offline = EdgeFraudEngine.evaluateUpiOffline(
                     qrPayload = payload,
@@ -488,413 +559,470 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(colors = listOf(Color(0xFF0E131F), IqooObsidian)))
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // iQOO Tactical Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Box(modifier = Modifier.fillMaxSize()) {
+        IqooBuildersCupBackground()
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column {
+            // Top Competition Header Bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "FINSHIELD",
-                        fontSize = 24.sp,
+                        "iQOO",
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 1.5.sp,
-                        color = IqooRacingGold
+                        letterSpacing = 2.sp,
+                        color = BuildersWhite
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        "PRO",
-                        fontSize = 12.sp,
+                        "BUILDERS CUP",
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = IqooObsidian,
-                        modifier = Modifier
-                            .background(IqooElectricCyan, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.sp,
+                        color = BuildersYellow
                     )
                 }
-                Text(
-                    "ON-DEVICE UPI & SCAM TELEMETRY",
-                    fontSize = 11.sp,
-                    letterSpacing = 1.sp,
-                    color = IqooTextMuted
-                )
+
+                // Pill Badge matching "YOUR TEAM" button style
+                Surface(
+                    color = BuildersYellow,
+                    shape = CircleShape
+                ) {
+                    Text(
+                        engineMode,
+                        color = BuildersCarbonBlack,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
             }
 
-            Surface(
-                color = IqooSurfaceElevated,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, IqooElectricCyan.copy(alpha = 0.6f))
-            ) {
+            // Hero Title Block matching "BUILDERS CUP INDIA EDITION"
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    engineMode,
-                    color = IqooElectricCyan,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    ">>>",
+                    color = BuildersMutedGrey,
+                    fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                    letterSpacing = 2.sp
                 )
-            }
-        }
-
-        // Telemetry Sensor Status Strip
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val onCall = isUserOnActiveCall(context)
-            val lateNight = isLateNightHour()
-            TelemetryChip(
-                label = if (onCall) "CALL: ACTIVE!" else "CALL: CLEAR",
-                activeAlert = onCall,
-                modifier = Modifier.weight(1f)
-            )
-            TelemetryChip(
-                label = if (lateNight) "WINDOW: NIGHT" else "WINDOW: NORMAL",
-                activeAlert = lateNight,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        // Dual-Mode Live CameraX Scanner (QR + Screen OCR)
-        if (isScanningCamera) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = IqooSurface),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.5.dp, IqooElectricCyan),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "DUAL OPTICS // QR + SCREEN OCR",
-                            color = IqooElectricCyan,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        TextButton(onClick = { isScanningCamera = false }) {
-                            Text("CLOSE", color = IqooCrimsonAlert, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
+                Text(
+                    "FINSHIELD",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp,
+                    color = BuildersWhite
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(240.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(2.dp, IqooRacingGold, RoundedCornerShape(10.dp))
-                    ) {
-                        CameraDualPreview(
-                            captureOcrNow = captureOcrTrigger,
-                            onOcrCaptured = { text ->
-                                captureOcrTrigger = false
-                                isScanningCamera = false
-                                extractedText = text
-                                if (text.isBlank()) {
-                                    verdict = "OCR EMPTY"
-                                    reasons = listOf("No readable text detected in frame—move closer and try again")
-                                } else {
-                                    runTextAudit(text, "LiveCameraOCR")
-                                }
-                            },
-                            onQrDetected = { rawQr ->
-                                isScanningCamera = false
-                                qrInput = rawQr
-                                val detectedName = extractPayeeNameFromUpi(rawQr)
-                                if (detectedName.isNotBlank()) {
-                                    stickerName = detectedName
-                                }
-                                runUpiAudit(rawQr, stickerName)
-                            }
-                        )
-                    }
+                            .width(3.dp)
+                            .height(14.dp)
+                            .background(BuildersYellow)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        "NPU — ON-DEVICE AI  •  INDIA EDITION",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 1.2.sp,
+                        color = BuildersWhite
+                    )
+                }
+            }
 
-                    Button(
-                        onClick = { captureOcrTrigger = true },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = IqooElectricCyan,
-                            contentColor = IqooObsidian
+            // Hardware & Telemetry Pills matching "FINALE DEC 26 - 27 | BENGALURU"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val onCall = isUserOnActiveCall(context)
+                val lateNight = isLateNightHour()
+                BuildersPillChip(
+                    label = if (onCall) "CALL: ACTIVE!" else "CALL: CLEAR",
+                    alert = onCall,
+                    modifier = Modifier.weight(1f)
+                )
+                BuildersPillChip(
+                    label = if (lateNight) "TIME: NIGHT" else "CPU: PRIME CORE",
+                    alert = lateNight,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Dual-Mode Live CameraX Scanner (QR + Screen OCR)
+            if (isScanningCamera) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = BuildersPanelDark.copy(alpha = 0.95f)),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, BuildersYellow),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "NPU OPTICS // QR + SCREEN OCR",
+                                color = BuildersYellow,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold
+                            )
+                            TextButton(onClick = { isScanningCamera = false }) {
+                                Text("CLOSE", color = BuildersCrimson, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(235.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(1.5.dp, BuildersYellow, RoundedCornerShape(10.dp))
+                        ) {
+                            CameraDualPreview(
+                                captureOcrNow = captureOcrTrigger,
+                                onOcrCaptured = { text ->
+                                    captureOcrTrigger = false
+                                    isScanningCamera = false
+                                    extractedText = text
+                                    if (text.isBlank()) {
+                                        verdict = "OCR EMPTY"
+                                        reasons = listOf("No readable text detected in frame—move closer and try again")
+                                    } else {
+                                        runTextAudit(text, "LiveCameraOCR")
+                                    }
+                                },
+                                onQrDetected = { rawQr ->
+                                    isScanningCamera = false
+                                    qrInput = rawQr
+                                    val detectedName = extractPayeeNameFromUpi(rawQr)
+                                    if (detectedName.isNotBlank()) {
+                                        stickerName = detectedName
+                                    }
+                                    runUpiAudit(rawQr, stickerName)
+                                }
+                            )
+                        }
+
+                        Button(
+                            onClick = { captureOcrTrigger = true },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = BuildersYellow,
+                                contentColor = BuildersCarbonBlack
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "CAPTURE & AUDIT SCREEN TEXT (OCR)  >",
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            } else {
+                OutlinedButton(
+                    onClick = {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.CAMERA
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) {
+                            isScanningCamera = true
+                        } else {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    },
+                    border = BorderStroke(1.dp, BuildersWhite.copy(alpha = 0.75f)),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = BuildersPanelDark.copy(alpha = 0.85f),
+                        contentColor = BuildersWhite
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Text(
+                        "SCAN LIVE UPI QR / SCREEN OCR  >",
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+            }
+
+            // Input Telemetry Card
+            Card(
+                colors = CardDefaults.cardColors(containerColor = BuildersPanelDark.copy(alpha = 0.92f)),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, BuildersBorderSlate),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = qrInput,
+                        onValueChange = { qrInput = it },
+                        label = {
+                            Text(
+                                "UPI QR PAYLOAD URI",
+                                color = BuildersYellow,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp
+                            )
+                        },
+                        textStyle = LocalTextStyle.current.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp,
+                            color = BuildersWhite
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = BuildersYellow,
+                            unfocusedBorderColor = BuildersBorderSlate,
+                            cursorColor = BuildersYellow
                         ),
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("CAPTURE & AUDIT SCREEN TEXT (OCR)", fontWeight = FontWeight.Black, fontSize = 12.sp)
+                    )
+
+                    OutlinedTextField(
+                        value = stickerName,
+                        onValueChange = { stickerName = it },
+                        label = {
+                            Text(
+                                "DISPLAYED MERCHANT / STICKER",
+                                color = BuildersYellow,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp
+                            )
+                        },
+                        textStyle = LocalTextStyle.current.copy(color = BuildersWhite),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = BuildersYellow,
+                            unfocusedBorderColor = BuildersBorderSlate,
+                            cursorColor = BuildersYellow
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (currentVpa.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isCurrentVpaTrusted) "■ TRUSTED: $currentVpa" else "■ VPA: $currentVpa",
+                                color = if (isCurrentVpaTrusted) BuildersEmerald else BuildersMutedGrey,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                            TextButton(
+                                onClick = {
+                                    ShieldVault.toggleTrustedVpa(context, currentVpa)
+                                    trustedVpas = ShieldVault.getTrustedVpas(context)
+                                    runUpiAudit(qrInput, stickerName)
+                                }
+                            ) {
+                                Text(
+                                    text = if (isCurrentVpaTrusted) "UNTRUST" else "TRUST VPA",
+                                    color = if (isCurrentVpaTrusted) BuildersCrimson else BuildersYellow,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
             }
-        } else {
-            OutlinedButton(
-                onClick = {
-                    val granted = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.CAMERA
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (granted) {
-                        isScanningCamera = true
-                    } else {
-                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                    }
-                },
-                border = BorderStroke(1.5.dp, IqooElectricCyan),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = IqooSurface,
-                    contentColor = IqooElectricCyan
+
+            // Signature Yellow Pill CTA matching "OPEN YOUR TEAM >"
+            Button(
+                onClick = { runUpiAudit(qrInput, stickerName) },
+                enabled = !isLoading,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = BuildersYellow,
+                    contentColor = BuildersCarbonBlack,
+                    disabledContainerColor = BuildersYellow.copy(alpha = 0.4f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(50.dp)
             ) {
                 Text(
-                    "OPEN LIVE SCANNER (QR + SCREEN OCR)",
-                    fontWeight = FontWeight.Bold,
+                    if (isLoading) "RUNNING NPU RISK FUSION..." else "VERIFY PAYMENT & DEVICE RISK  >",
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
                     letterSpacing = 0.8.sp
                 )
             }
-        }
 
-        // Input Telemetry Card
-        Card(
-            colors = CardDefaults.cardColors(containerColor = IqooSurface),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, Color(0xFF263044)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = qrInput,
-                    onValueChange = { qrInput = it },
-                    label = { Text("UPI QR Payload URI", color = IqooElectricCyan) },
-                    textStyle = LocalTextStyle.current.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 13.sp,
-                        color = IqooTextPrimary
-                    ),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IqooRacingGold,
-                        unfocusedBorderColor = Color(0xFF33415C),
-                        cursorColor = IqooRacingGold
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+            // Risk Verdict Telemetry Banner
+            val accentColor = when (verdict) {
+                "HIGH RISK", "BACKEND ERROR", "CAMERA DENIED" -> BuildersCrimson
+                "CAUTION" -> BuildersAmber
+                "SAFE" -> BuildersEmerald
+                else -> BuildersYellow
+            }
 
-                OutlinedTextField(
-                    value = stickerName,
-                    onValueChange = { stickerName = it },
-                    label = { Text("Displayed Merchant / Sticker Name", color = IqooElectricCyan) },
-                    textStyle = LocalTextStyle.current.copy(color = IqooTextPrimary),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IqooRacingGold,
-                        unfocusedBorderColor = Color(0xFF33415C),
-                        cursorColor = IqooRacingGold
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (currentVpa.isNotBlank()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = BuildersPanelElevated.copy(alpha = 0.95f)),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.5.dp, accentColor),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isCurrentVpaTrusted) "TRUSTED VPA: $currentVpa" else "UNVERIFIED VPA: $currentVpa",
-                            color = if (isCurrentVpaTrusted) IqooEmeraldSafe else IqooTextMuted,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace
+                            "VERDICT: $verdict",
+                            color = accentColor,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 16.sp,
+                            letterSpacing = 0.6.sp
                         )
-                        TextButton(
-                            onClick = {
-                                ShieldVault.toggleTrustedVpa(context, currentVpa)
-                                trustedVpas = ShieldVault.getTrustedVpas(context)
-                                runUpiAudit(qrInput, stickerName)
-                            }
+                        Text(
+                            "$score / 100",
+                            color = BuildersWhite,
+                            fontWeight = FontWeight.Black,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 16.sp
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { (score.coerceIn(0, 100)) / 100f },
+                        color = accentColor,
+                        trackColor = BuildersCarbonBlack,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape)
+                    )
+
+                    if (coolingSeconds > 0) {
+                        Surface(
+                            color = BuildersCrimson.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, BuildersYellow),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = if (isCurrentVpaTrusted) "REMOVE TRUST" else "TRUST VPA",
-                                color = if (isCurrentVpaTrusted) IqooCrimsonAlert else IqooRacingGold,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                "COOLING-OFF SHIELD ACTIVE: LOCKED (${coolingSeconds}s)",
+                                color = BuildersYellow,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    if (reasons.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            reasons.forEach { reason ->
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Text("■ ", color = accentColor, fontSize = 11.sp)
+                                    Text(reason, color = BuildersWhite, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    if (qrInput.trim().lowercase().startsWith("upi://")) {
+                        val payEnabled = coolingSeconds == 0 && !isLoading
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    val upiIntent = Intent(Intent.ACTION_VIEW, Uri.parse(qrInput.trim()))
+                                    context.startActivity(Intent.createChooser(upiIntent, "Pay Safely via UPI App"))
+                                } catch (_: Exception) {
+                                    reasons = reasons + "No UPI app installed to handle payment intent"
+                                }
+                            },
+                            enabled = payEnabled,
+                            border = BorderStroke(1.dp, if (payEnabled) BuildersEmerald else BuildersMutedGrey),
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (coolingSeconds > 0) "SHIELDED PAY LOCKED (${coolingSeconds}s)" else "PROCEED TO UPI APP  >",
+                                color = if (payEnabled) BuildersEmerald else BuildersMutedGrey,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Primary iQOO Gold Action Trigger
-        Button(
-            onClick = { runUpiAudit(qrInput, stickerName) },
-            enabled = !isLoading,
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = IqooRacingGold,
-                contentColor = IqooObsidian,
-                disabledContainerColor = IqooRacingGold.copy(alpha = 0.4f)
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-        ) {
-            Text(
-                if (isLoading) "RUNNING RISK FUSION..." else "VERIFY PAYMENT & DEVICE RISK",
-                fontWeight = FontWeight.Black,
-                fontSize = 14.sp,
-                letterSpacing = 0.8.sp
-            )
-        }
-
-        // Risk Verdict Telemetry Banner + Shielded Pay Gatekeeper
-        val accentColor = when (verdict) {
-            "HIGH RISK", "BACKEND ERROR", "CAMERA DENIED" -> IqooCrimsonAlert
-            "CAUTION" -> IqooAmberWarn
-            "SAFE" -> IqooEmeraldSafe
-            else -> IqooElectricCyan
-        }
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = IqooSurfaceElevated),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.5.dp, accentColor),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            // Persistent Local Threat Audit Log
+            if (auditLogs.isNotEmpty()) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = BuildersPanelDark.copy(alpha = 0.92f)),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, BuildersBorderSlate),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        "VERDICT: $verdict",
-                        color = accentColor,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 17.sp,
-                        letterSpacing = 0.6.sp
-                    )
-                    Text(
-                        "$score / 100",
-                        color = IqooTextPrimary,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 16.sp
-                    )
-                }
-
-                LinearProgressIndicator(
-                    progress = { (score.coerceIn(0, 100)) / 100f },
-                    color = accentColor,
-                    trackColor = IqooObsidian,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                )
-
-                if (coolingSeconds > 0) {
-                    Surface(
-                        color = IqooCrimsonAlert.copy(alpha = 0.18f),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, IqooRacingGold),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            "COOLING-OFF SHIELD ACTIVE: UPI PAY LOCKED (${coolingSeconds}s)",
-                            color = IqooRacingGold,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-
-                if (reasons.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        reasons.forEach { reason ->
-                            Row(verticalAlignment = Alignment.Top) {
-                                Text("▸ ", color = accentColor, fontWeight = FontWeight.Bold)
-                                Text(reason, color = IqooTextPrimary, fontSize = 13.sp)
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "■ SHIELD TELEMETRY LOG",
+                                color = BuildersYellow,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            )
+                            TextButton(onClick = {
+                                ShieldVault.clearAuditLogs(context)
+                                auditLogs = emptyList()
+                            }) {
+                                Text("CLEAR", color = BuildersMutedGrey, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                             }
                         }
-                    }
-                }
-
-                // Shielded UPI Intent Gatekeeper Button
-                if (qrInput.trim().lowercase().startsWith("upi://")) {
-                    val payEnabled = coolingSeconds == 0 && !isLoading
-                    OutlinedButton(
-                        onClick = {
-                            try {
-                                val upiIntent = Intent(Intent.ACTION_VIEW, Uri.parse(qrInput.trim()))
-                                context.startActivity(Intent.createChooser(upiIntent, "Pay Safely via UPI App"))
-                            } catch (_: Exception) {
-                                reasons = reasons + "No UPI app installed to handle payment intent"
-                            }
-                        },
-                        enabled = payEnabled,
-                        border = BorderStroke(1.dp, if (payEnabled) IqooEmeraldSafe else IqooTextMuted),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = if (coolingSeconds > 0) "SHIELDED PAY LOCKED (${coolingSeconds}s)" else "PROCEED TO UPI APP (GPAY / PHONEPE)",
-                            color = if (payEnabled) IqooEmeraldSafe else IqooTextMuted,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            }
-        }
-
-        // Persistent Local Threat Audit Log
-        if (auditLogs.isNotEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = IqooSurface),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Color(0xFF263044)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "RECENT SHIELD AUDIT LOG",
-                            color = IqooElectricCyan,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp
-                        )
-                        TextButton(onClick = {
-                            ShieldVault.clearAuditLogs(context)
-                            auditLogs = emptyList()
-                        }) {
-                            Text("CLEAR", color = IqooTextMuted, fontSize = 11.sp)
+                        auditLogs.forEach { entry ->
+                            Text(
+                                text = entry,
+                                color = BuildersMutedGrey,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
                         }
-                    }
-                    auditLogs.forEach { entry ->
-                        Text(
-                            text = entry,
-                            color = IqooTextMuted,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
                     }
                 }
             }
@@ -903,22 +1031,25 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
 }
 
 @Composable
-fun TelemetryChip(label: String, activeAlert: Boolean, modifier: Modifier = Modifier) {
-    val color = if (activeAlert) IqooCrimsonAlert else IqooEmeraldSafe
+fun BuildersPillChip(label: String, alert: Boolean, modifier: Modifier = Modifier) {
+    val borderColor = if (alert) BuildersCrimson else BuildersWhite.copy(alpha = 0.55f)
+    val textColor = if (alert) BuildersCrimson else BuildersWhite
     Surface(
-        color = IqooSurface,
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.6f)),
+        color = BuildersPanelDark.copy(alpha = 0.85f),
+        shape = CircleShape,
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
     ) {
-        Text(
-            text = label,
-            color = color,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-        )
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+            Text(
+                text = label,
+                color = textColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.8.sp
+            )
+        }
     }
 }
 

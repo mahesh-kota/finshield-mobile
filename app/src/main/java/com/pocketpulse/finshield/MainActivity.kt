@@ -46,13 +46,18 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.POST
 import java.net.URLDecoder
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 // iQOO Motorsport & Cyber-Tactical Palette
 val IqooObsidian = Color(0xFF090B10)
@@ -87,6 +92,14 @@ data class APIResponse(
     val trigger_cooling_off_seconds: Int = 0
 )
 
+data class LocalAuditResult(
+    val score: Int,
+    val verdict: String,
+    val reasons: List<String>,
+    val coolingSeconds: Int,
+    val engineMode: String
+)
+
 interface FinShieldApi {
     @POST("api/v1/verify-upi")
     suspend fun verifyUpi(@Body req: UPIVerifyReq): APIResponse
@@ -101,12 +114,196 @@ interface FinShieldApi {
 object ApiClient {
     private const val BASE_URL = "http://127.0.0.1:8000/"
 
+    // Fast 2.5s timeout so offline standalone mode activates immediately when untethered
+    private val fastHttpClient = OkHttpClient.Builder()
+        .connectTimeout(2500, TimeUnit.MILLISECONDS)
+        .readTimeout(4000, TimeUnit.MILLISECONDS)
+        .writeTimeout(4000, TimeUnit.MILLISECONDS)
+        .build()
+
     val service: FinShieldApi by lazy {
         Retrofit.Builder()
             .baseUrl(BASE_URL)
+            .client(fastHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(FinShieldApi::class.java)
+    }
+}
+
+// Persistent Trusted VPA & Threat Log Storage
+object ShieldVault {
+    private const val PREFS_NAME = "finshield_vault_prefs"
+    private const val KEY_TRUSTED_VPAS = "trusted_vpas"
+    private const val KEY_AUDIT_LOG = "audit_log"
+
+    fun getTrustedVpas(context: Context): Set<String> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getStringSet(KEY_TRUSTED_VPAS, emptySet()) ?: emptySet()
+    }
+
+    fun toggleTrustedVpa(context: Context, vpa: String): Boolean {
+        val clean = vpa.trim().lowercase()
+        if (clean.isBlank()) return false
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val current = getTrustedVpas(context).toMutableSet()
+        val nowTrusted = if (current.contains(clean)) {
+            current.remove(clean)
+            false
+        } else {
+            current.add(clean)
+            true
+        }
+        prefs.edit().putStringSet(KEY_TRUSTED_VPAS, current).apply()
+        return nowTrusted
+    }
+
+    fun getAuditLogs(context: Context): List<String> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_AUDIT_LOG, "") ?: ""
+        return if (raw.isBlank()) emptyList() else raw.split("||").filter { it.isNotBlank() }
+    }
+
+    fun appendAuditLog(context: Context, entry: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val updated = (listOf(entry) + getAuditLogs(context)).take(8)
+        prefs.edit().putString(KEY_AUDIT_LOG, updated.joinToString("||")).apply()
+    }
+
+    fun clearAuditLogs(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().remove(KEY_AUDIT_LOG).apply()
+    }
+}
+
+// Offline On-Device Edge Engine (mirrors backend MuRIL + Heuristic rules when standalone)
+object EdgeFraudEngine {
+    fun evaluateUpiOffline(
+        qrPayload: String,
+        merchantSticker: String,
+        onCall: Boolean,
+        lateNight: Boolean,
+        isTrusted: Boolean
+    ): LocalAuditResult {
+        val vpa = extractVpaFromUpi(qrPayload).lowercase()
+        if (isTrusted && vpa.isNotBlank()) {
+            return LocalAuditResult(
+                score = 0,
+                verdict = "SAFE",
+                reasons = listOf("Verified Trusted Payee in local Shield Vault ($vpa)"),
+                coolingSeconds = 0,
+                engineMode = "ON-DEVICE EDGE"
+            )
+        }
+
+        val flags = mutableListOf<String>()
+        var score = 10
+        val lowerUri = qrPayload.trim().lowercase()
+        val qrName = extractPayeeNameFromUpi(qrPayload).trim()
+        val amount = extractAmountFromUpi(qrPayload)
+
+        if (!lowerUri.startsWith("upi://") || vpa.isBlank()) {
+            flags.add("Malformed or non-standard UPI URI")
+            score += 40
+        }
+        if (lowerUri.contains("mode=02") || lowerUri.contains("mode=04") || lowerUri.contains("collect")) {
+            flags.add("Collect/Intent request detected (money leaves your account)")
+            score += 35
+        }
+        val suspiciousHandles = listOf("quickpay", "prize", "refund", "kyc", "lottery", "reward", "helpdesk", "care")
+        if (suspiciousHandles.any { vpa.contains(it) }) {
+            flags.add("High-risk VPA handle pattern: $vpa")
+            score += 35
+        }
+        if (merchantSticker.isNotBlank() && qrName.isNotBlank() &&
+            !merchantSticker.trim().equals(qrName, ignoreCase = true)
+        ) {
+            flags.add("Sticker mismatch: '$merchantSticker' vs QR '$qrName'")
+            score += 40
+        }
+        if (Regex("\\d{2,}@").containsMatchIn(vpa)) {
+            flags.add("Numeric-heavy personal VPA masquerading as an organization")
+            score += 20
+        }
+        if (onCall) {
+            flags.add("Active phone/VoIP call during payment (social-engineering risk)")
+            score += 25
+        }
+        if (lateNight) {
+            flags.add("Late-night transaction window (11 PM - 5 AM)")
+            score += 15
+        }
+        if (amount >= 2000.0 && score > 10) {
+            flags.add("High-value transfer (INR ${amount.toInt()}) to unverified VPA")
+            score += 15
+        }
+
+        val finalScore = score.coerceIn(0, 100)
+        val verdict = when {
+            finalScore >= 65 -> "HIGH RISK"
+            finalScore >= 35 -> "CAUTION"
+            else -> "SAFE"
+        }
+        val cooling = when {
+            finalScore >= 65 -> 15
+            finalScore >= 35 -> 5
+            else -> 0
+        }
+        return LocalAuditResult(
+            score = finalScore,
+            verdict = verdict,
+            reasons = flags.ifEmpty { listOf("Valid UPI QR structure (Offline Edge Verified)") },
+            coolingSeconds = cooling,
+            engineMode = "ON-DEVICE EDGE"
+        )
+    }
+
+    fun evaluateTextOffline(extractedText: String): LocalAuditResult {
+        val text = extractedText.lowercase()
+        val flags = mutableListOf<String>()
+        var score = 5
+
+        val rules = listOf(
+            Triple(
+                Regex("guaranteed\\s+return|100%\\s+profit|double\\s+your\\s+money|daily\\s+profit|pakka\\s+profit|dabbulu\\s+double|confirm\\s+return"),
+                "Unrealistic guaranteed return promise (EN/HI/TE)",
+                40
+            ),
+            Triple(
+                Regex("sebi\\s+registered|vip\\s+trading|block\\s+deal|ipo\\s+allotment|insider\\s+tip|operator\\s+call"),
+                "Fake SEBI / institutional insider trading lure",
+                30
+            ),
+            Triple(
+                Regex("kyc\\s+update|account\\s+blocked|suspend|electricity\\s+disconnect|apk\\s+install|khata\\s+band"),
+                "Account-suspension or urgent KYC threat",
+                35
+            ),
+            Triple(
+                Regex("upi|pay\\s+now|registration\\s+fee|processing\\s+fee|tax\\s+clearance|advance\\s+pay|dabbulu\\s+pampandi"),
+                "Advance-fee payment demand",
+                25
+            )
+        )
+        for ((pattern, label, weight) in rules) {
+            if (pattern.containsMatchIn(text)) {
+                flags.add(label)
+                score += weight
+            }
+        }
+        val finalScore = score.coerceIn(0, 100)
+        val verdict = when {
+            finalScore >= 60 -> "HIGH RISK"
+            finalScore >= 30 -> "CAUTION"
+            else -> "SAFE"
+        }
+        return LocalAuditResult(
+            score = finalScore,
+            verdict = verdict,
+            reasons = flags.ifEmpty { listOf("No high-risk scam patterns found (Offline Edge)") },
+            coolingSeconds = if (finalScore >= 60) 15 else 0,
+            engineMode = "ON-DEVICE EDGE"
+        )
     }
 }
 
@@ -146,6 +343,7 @@ class MainActivity : ComponentActivity() {
 fun FinShieldScreen(sharedImageUri: Uri?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     var qrInput by remember { mutableStateOf("upi://pay?pa=quickpay99@oksbi&pn=Charitable%20Trust&am=5000") }
     var stickerName by remember { mutableStateOf("Charitable Trust") }
@@ -154,9 +352,21 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
     var score by remember { mutableStateOf(0) }
     var reasons by remember { mutableStateOf<List<String>>(emptyList()) }
     var coolingSeconds by remember { mutableStateOf(0) }
+    var engineMode by remember { mutableStateOf("HYBRID READY") }
     var isLoading by remember { mutableStateOf(false) }
     var isScanningCamera by remember { mutableStateOf(false) }
     var captureOcrTrigger by remember { mutableStateOf(false) }
+    var trustedVpas by remember { mutableStateOf(ShieldVault.getTrustedVpas(context)) }
+    var auditLogs by remember { mutableStateOf(ShieldVault.getAuditLogs(context)) }
+
+    val currentVpa = extractVpaFromUpi(qrInput).lowercase()
+    val isCurrentVpaTrusted = currentVpa.isNotBlank() && trustedVpas.contains(currentVpa)
+
+    fun recordLog(targetLabel: String, resultVerdict: String, resultScore: Int, mode: String) {
+        val stamp = timeFormat.format(Date())
+        ShieldVault.appendAuditLog(context, "[$stamp] $resultVerdict ($resultScore/100) • $targetLabel [$mode]")
+        auditLogs = ShieldVault.getAuditLogs(context)
+    }
 
     fun runTextAudit(ocrText: String, source: String) {
         scope.launch {
@@ -167,12 +377,17 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                 verdict = res.verdict
                 reasons = res.red_flags
                 coolingSeconds = if (score >= 60) 15 else 0
-            } catch (e: Exception) {
-                verdict = "BACKEND ERROR"
-                score = 0
-                reasons = listOf("Ensure Uvicorn is running on 0.0.0.0:8000 (${e.message})")
+                engineMode = "MURIL CLOUD"
+            } catch (_: Exception) {
+                val offline = EdgeFraudEngine.evaluateTextOffline(ocrText)
+                score = offline.score
+                verdict = offline.verdict
+                reasons = offline.reasons
+                coolingSeconds = offline.coolingSeconds
+                engineMode = offline.engineMode
             } finally {
                 isLoading = false
+                recordLog("OCR ($source)", verdict, score, engineMode)
             }
         }
     }
@@ -180,10 +395,24 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
     fun runUpiAudit(payload: String, merchant: String) {
         scope.launch {
             isLoading = true
+            val vpa = extractVpaFromUpi(payload).lowercase()
+            val trusted = vpa.isNotBlank() && ShieldVault.getTrustedVpas(context).contains(vpa)
+            val onCall = isUserOnActiveCall(context)
+            val lateNight = isLateNightHour()
+
+            if (trusted) {
+                score = 0
+                verdict = "SAFE"
+                reasons = listOf("Verified Trusted Payee in local Shield Vault ($vpa)")
+                coolingSeconds = 0
+                engineMode = "SHIELD VAULT"
+                isLoading = false
+                recordLog(vpa, verdict, score, engineMode)
+                return@launch
+            }
+
             try {
                 val upiRes = ApiClient.service.verifyUpi(UPIVerifyReq(payload, merchant))
-                val onCall = isUserOnActiveCall(context)
-                val lateNight = isLateNightHour()
                 val parsedAmount = extractAmountFromUpi(payload)
                 val fusionRes = ApiClient.service.riskFusion(
                     RiskFusionReq(
@@ -198,12 +427,23 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                 verdict = fusionRes.verdict
                 reasons = upiRes.flags + fusionRes.context_reasons
                 coolingSeconds = fusionRes.trigger_cooling_off_seconds
-            } catch (e: Exception) {
-                verdict = "BACKEND ERROR"
-                score = 0
-                reasons = listOf("Ensure Uvicorn is running on 0.0.0.0:8000 (${e.message})")
+                engineMode = "MURIL CLOUD"
+            } catch (_: Exception) {
+                val offline = EdgeFraudEngine.evaluateUpiOffline(
+                    qrPayload = payload,
+                    merchantSticker = merchant,
+                    onCall = onCall,
+                    lateNight = lateNight,
+                    isTrusted = false
+                )
+                score = offline.score
+                verdict = offline.verdict
+                reasons = offline.reasons
+                coolingSeconds = offline.coolingSeconds
+                engineMode = offline.engineMode
             } finally {
                 isLoading = false
+                recordLog(vpa.ifBlank { "UPI URI" }, verdict, score, engineMode)
             }
         }
     }
@@ -255,7 +495,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // iQOO Tactical Header
         Row(
@@ -294,14 +534,15 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
             Surface(
                 color = IqooSurfaceElevated,
                 shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, IqooRacingGold.copy(alpha = 0.5f))
+                border = BorderStroke(1.dp, IqooElectricCyan.copy(alpha = 0.6f))
             ) {
                 Text(
-                    "iQOO Z7s",
-                    color = IqooRacingGold,
-                    fontSize = 11.sp,
+                    engineMode,
+                    color = IqooElectricCyan,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                 )
             }
         }
@@ -353,7 +594,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(250.dp)
+                            .height(240.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .border(2.dp, IqooRacingGold, RoundedCornerShape(10.dp))
                     ) {
@@ -433,7 +674,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
             border = BorderStroke(1.dp, Color(0xFF263044)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = qrInput,
                     onValueChange = { qrInput = it },
@@ -463,6 +704,35 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (currentVpa.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isCurrentVpaTrusted) "TRUSTED VPA: $currentVpa" else "UNVERIFIED VPA: $currentVpa",
+                            color = if (isCurrentVpaTrusted) IqooEmeraldSafe else IqooTextMuted,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        TextButton(
+                            onClick = {
+                                ShieldVault.toggleTrustedVpa(context, currentVpa)
+                                trustedVpas = ShieldVault.getTrustedVpas(context)
+                                runUpiAudit(qrInput, stickerName)
+                            }
+                        ) {
+                            Text(
+                                text = if (isCurrentVpaTrusted) "REMOVE TRUST" else "TRUST VPA",
+                                color = if (isCurrentVpaTrusted) IqooCrimsonAlert else IqooRacingGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -478,7 +748,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(50.dp)
         ) {
             Text(
                 if (isLoading) "RUNNING RISK FUSION..." else "VERIFY PAYMENT & DEVICE RISK",
@@ -488,7 +758,7 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
             )
         }
 
-        // Risk Verdict Telemetry Banner
+        // Risk Verdict Telemetry Banner + Shielded Pay Gatekeeper
         val accentColor = when (verdict) {
             "HIGH RISK", "BACKEND ERROR", "CAMERA DENIED" -> IqooCrimsonAlert
             "CAUTION" -> IqooAmberWarn
@@ -542,10 +812,10 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            "COOLING-OFF SHIELD ACTIVE: WAIT ${coolingSeconds}s",
+                            "COOLING-OFF SHIELD ACTIVE: UPI PAY LOCKED (${coolingSeconds}s)",
                             color = IqooRacingGold,
                             fontWeight = FontWeight.Black,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             modifier = Modifier.padding(10.dp)
                         )
                     }
@@ -559,6 +829,72 @@ fun FinShieldScreen(sharedImageUri: Uri?) {
                                 Text(reason, color = IqooTextPrimary, fontSize = 13.sp)
                             }
                         }
+                    }
+                }
+
+                // Shielded UPI Intent Gatekeeper Button
+                if (qrInput.trim().lowercase().startsWith("upi://")) {
+                    val payEnabled = coolingSeconds == 0 && !isLoading
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                val upiIntent = Intent(Intent.ACTION_VIEW, Uri.parse(qrInput.trim()))
+                                context.startActivity(Intent.createChooser(upiIntent, "Pay Safely via UPI App"))
+                            } catch (_: Exception) {
+                                reasons = reasons + "No UPI app installed to handle payment intent"
+                            }
+                        },
+                        enabled = payEnabled,
+                        border = BorderStroke(1.dp, if (payEnabled) IqooEmeraldSafe else IqooTextMuted),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (coolingSeconds > 0) "SHIELDED PAY LOCKED (${coolingSeconds}s)" else "PROCEED TO UPI APP (GPAY / PHONEPE)",
+                            color = if (payEnabled) IqooEmeraldSafe else IqooTextMuted,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        // Persistent Local Threat Audit Log
+        if (auditLogs.isNotEmpty()) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = IqooSurface),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color(0xFF263044)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "RECENT SHIELD AUDIT LOG",
+                            color = IqooElectricCyan,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                        TextButton(onClick = {
+                            ShieldVault.clearAuditLogs(context)
+                            auditLogs = emptyList()
+                        }) {
+                            Text("CLEAR", color = IqooTextMuted, fontSize = 11.sp)
+                        }
+                    }
+                    auditLogs.forEach { entry ->
+                        Text(
+                            text = entry,
+                            color = IqooTextMuted,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
                     }
                 }
             }
@@ -670,6 +1006,15 @@ fun CameraDualPreview(
         },
         modifier = Modifier.fillMaxSize()
     )
+}
+
+fun extractVpaFromUpi(upiUri: String): String {
+    return try {
+        val paMatch = Regex("[?&]pa=([^&]+)").find(upiUri)
+        paMatch?.groupValues?.get(1)?.let { URLDecoder.decode(it, "UTF-8") } ?: ""
+    } catch (_: Exception) {
+        ""
+    }
 }
 
 fun extractPayeeNameFromUpi(upiUri: String): String {
